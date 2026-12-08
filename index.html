@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>食べたい店ノート</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="食べたい店">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2b1a13">
+<meta name="claude:search" content="行きたいお店と、行ったお店の感想を記録する食べ歩きノートアプリ。店名・住所・ジャンル・どんな店かを登録し、行ったあとは満足度やコメント、また行きたいかどうかを残せる。検索やジャンル絞り込み、迷ったときのおまかせ提案つき。登録時に店名と場所からGoogleマップやGoogle検索を開いて調べられる。グルメ手帳・お店メモ・食べログ風の個人用リスト。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 気さくで実用的。家族で次どこ食べに行く？を決める手帳
+   IDEA: のれんの掛かった食べ歩き手帳。行きたい＝しおり、行った＝スタンプ
+   PICTURE: リストそのもの。上に醤油色のれん帯、カードに判定スタンプ
+   COLOUR/TYPE: 醤油 #2b1a13、からし #f2b33d、朱 #e5432a、白地／Zen Maru Gothic + Noto Sans JP
+   LAYOUT: 帯ヘッダー→タブ→検索→カード一列（広い画面は2列） */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16110e);--card:light-dark(#fff,#211a16);--ink:light-dark(#22160f,#f4ece6);--sub:light-dark(#6d5d53,#b9a99e);--line:light-dark(#eadfd6,#3a2e27);--soy:#2b1a13;--mus:#f2b33d;--red:#e5432a;--soft:light-dark(#fbf3e6,#2a211b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.mar{font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--mus);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 max(4vw,14px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.noren{background:var(--soy);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 0 0;position:relative}
+.wrap{padding-left:max(4vw,14px,env(safe-area-inset-left));padding-right:max(4vw,14px,env(safe-area-inset-right))}
+.bk{margin:0 0 calc(40px + env(safe-area-inset-bottom));border-top:2px dashed var(--line);padding-top:18px}
+.bk h2{font-size:18px;margin:0 0 4px}
+.bk .row{border:0;padding:0}
+.bk textarea{width:100%;min-height:90px;border:2px solid var(--line);border-radius:10px;padding:10px;background:var(--card);font-size:14px;margin-top:8px}
+.noren h1{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.1}
+.noren p{margin:6px 0 0;color:#e8d9cc;font-size:14px}
+.cuts{display:flex;gap:6px;margin-top:18px}
+.cuts span{flex:1;height:14px;background:var(--soy);border-radius:0 0 8px 8px;position:relative;top:14px;box-shadow:0 3px 0 var(--mus)}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.pick{background:var(--mus);color:var(--soy);border:0;border-radius:999px;padding:10px 16px;font-weight:700;min-height:44px}
+</style>
+<header class="noren">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>食べたい店ノート</h1>
+        <p id="stat">行きたい店と、行った店の感想をひとまとめに</p>
+      </div>
+      <button class="pick" id="pickBtn">迷ったらおまかせ</button>
+    </div>
+    <div class="cuts" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+</header>
+
+<style>
+.tabs{display:flex;gap:8px;margin:34px 0 14px}
+.tab{flex:1;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px 8px;font-weight:700;min-height:48px;font-family:"Zen Maru Gothic",sans-serif;font-size:16px}
+.tab[aria-selected=true]{border-color:var(--soy);background:var(--soy);color:#fff}
+:root[data-theme=dark] .tab[aria-selected=true],.dk .tab[aria-selected=true]{border-color:var(--mus)}
+.tab b{display:inline-block;margin-left:6px;font-size:13px;background:var(--mus);color:var(--soy);border-radius:99px;padding:0 8px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools input{flex:1 1 220px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;min-height:46px;background:var(--card);font-size:16px}
+.add{background:var(--red);color:#fff;border:0;border-radius:12px;padding:10px 18px;font-weight:700;min-height:46px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chip{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:6px 14px;font-size:14px;min-height:38px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--mus);border-color:var(--mus);color:var(--soy);font-weight:700}
+.note{font-size:13px;color:var(--sub);margin:8px 0 0}
+</style>
+<main class="wrap">
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tWant" aria-selected="true">行きたい店<b id="nWant">0</b></button>
+    <button class="tab" role="tab" id="tDone" aria-selected="false">行った記録<b id="nDone">0</b></button>
+  </div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="店名・住所・メモで検索" aria-label="検索">
+    <button class="add" id="addBtn">＋ 追加</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <p class="note" id="saveNote">読み込み中…</p>
+
+<style>
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:14px;margin:14px 0 60px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px 16px 12px;position:relative;box-shadow:0 2px 0 var(--line)}
+.card h3{margin:0 70px 2px 0;font-size:20px;line-height:1.3}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;font-size:13px}
+.tag{background:var(--soft);border-radius:6px;padding:1px 8px;white-space:nowrap}
+.tag.g{background:var(--soy);color:#fff}
+.addr{font-size:14px;color:var(--sub);margin:4px 0}
+.addr a{color:inherit}
+.memo{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.row button,.row a{border:1.5px solid var(--line);background:none;border-radius:10px;padding:6px 12px;min-height:40px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;color:inherit}
+.row .go{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.stamp{position:absolute;top:12px;right:12px;width:62px;height:62px;border-radius:50%;border:3px solid currentColor;display:grid;place-items:center;text-align:center;font:700 12px/1.15 "Zen Maru Gothic",sans-serif;transform:rotate(-12deg);padding:4px}
+.s-yes{color:var(--red)}.s-maybe{color:#c98a0b}.s-no{color:#8a7d74}
+.hearts{color:var(--red);letter-spacing:1px}
+.stars{color:#e0a106;letter-spacing:1px}
+.kv{font-size:14px;margin:3px 0}.kv span{color:var(--sub);margin-right:6px}
+.empty{grid-column:1/-1;text-align:center;padding:40px 16px;border:2px dashed var(--line);border-radius:18px;color:var(--sub)}
+.empty strong{display:block;font:700 20px "Zen Maru Gothic",sans-serif;color:var(--ink);margin-bottom:6px}
+</style>
+  <section class="list" id="list" aria-live="polite"></section>
+  <section class="bk">
+    <h2>バックアップ・引き継ぎ</h2>
+    <p class="note" id="bkLast">記録はこのiPhoneの中に保存されています。機種変更の前に「バックアップを保存」をして、ファイルをiCloud Driveなどに残してください。</p>
+    <div class="row">
+      <button id="bkSave">バックアップを保存</button>
+      <button id="bkCopy">テキストでコピー</button>
+      <label class="add" style="display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:10px;font-size:14px">ファイルから復元<input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden></label>
+      <button id="bkPasteBtn">テキストから復元</button>
+    </div>
+    <div id="bkPaste" hidden><textarea id="bkText" placeholder="コピーしたバックアップのテキストを貼り付け"></textarea><div class="row"><button class="go" id="bkPasteGo">この内容で復元</button></div></div>
+  </section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(20,12,8,.55);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.ov.on{display:flex}
+.sheet{background:var(--bg);width:min(620px,100%);max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:20px max(4vw,16px) 24px}
+@media(min-width:700px){.ov{align-items:center}.sheet{border-radius:20px}}
+.sheet h2{margin:0 0 12px;font-size:22px}
+.f{display:block;margin:0 0 12px}
+.f>span{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
+.f input,.f select,.f textarea{width:100%;border:2px solid var(--line);border-radius:10px;padding:10px;background:var(--card);font-size:16px;min-height:46px}
+.f textarea{min-height:84px;resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media(max-width:480px){.two{grid-template-columns:minmax(0,1fr)}}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts label{border:1.5px solid var(--line);border-radius:99px;padding:6px 12px;font-size:14px;display:flex;gap:6px;align-items:center;min-height:40px;background:var(--card)}
+.opts label:has(input:checked){background:var(--mus);border-color:var(--mus);color:var(--soy);font-weight:700}
+.opts input{accent-color:var(--soy)}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.acts button{border-radius:12px;padding:10px 20px;min-height:46px;font-weight:700;border:2px solid var(--line);background:none}
+.acts .ok{background:var(--red);border-color:var(--red);color:#fff}
+.hint{font-size:13px;color:var(--sub);margin:-6px 0 12px}
+.finder{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 10px}
+.finder a{flex:1 1 140px;text-align:center;border:2px solid var(--soy);border-radius:10px;padding:9px 10px;min-height:44px;font-weight:700;font-size:14px;text-decoration:none;color:var(--ink);background:var(--soft)}
+.finder.off a{opacity:.4;pointer-events:none}
+</style>
+<div class="ov" id="ov"><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
+
+<script>
+{
+const GENRES=["ラーメン","うどん・そば","寿司","和食","定食","焼肉","中華","イタリアン","洋食","カレー","カフェ","喫茶","パン","スイーツ","居酒屋","その他"];
+const FEAT=["子連れOK","座敷・個室","駐車場あり","予約できる","ランチ","テイクアウト","キッズメニュー"];
+const BUDGET=["","〜1,000円","〜2,000円","〜3,000円","〜5,000円","5,000円〜"];
+const VERD={yes:["また行きたい","また<br>行きたい","s-yes"],maybe:["機会があれば","機会が<br>あれば","s-maybe"],no:["もういいかな","もう<br>いいかな","s-no"]};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fmtD=s=>{if(!s)return"";const [y,m,d]=s.split("-");return `${y}年${+m}月${+d}日`};
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const mapUrl=(n,a)=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent([n,a].filter(Boolean).join(" "));
+
+let shops=[],visits=[],tab="want",filt="all",store=null;
+
+/* ---------- 保存先 ---------- */
+const local={
+  load(){try{const j=JSON.parse(localStorage.getItem("tabenote")||"{}");shops=j.shops||[];visits=j.visits||[]}catch(e){}},
+  save(){try{localStorage.setItem("tabenote",JSON.stringify({shops,visits}))}catch(e){}}
+};
+async function put(kind,obj){
+  const arr=kind==="shop"?shops:visits;const i=arr.findIndex(x=>x.id===obj.id);
+  if(i>=0)arr[i]=obj;else arr.push(obj);render();
+  local.save();
+}
+async function del(kind,id){
+  if(kind==="shop")shops=shops.filter(x=>x.id!==id);else visits=visits.filter(x=>x.id!==id);render();
+  local.save();
+}
+function connect(){
+  local.load();
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  $("#saveNote").textContent="自動でこのiPhoneに保存されます";render();
+}
+/* ---------- バックアップ ---------- */
+const dump=()=>JSON.stringify({app:"tabenote",v:1,saved:new Date().toISOString(),shops,visits});
+function restore(txt){
+  let j;try{j=JSON.parse(txt)}catch(e){j=null}
+  if(!j||!Array.isArray(j.shops)||!Array.isArray(j.visits)){open(`<h2>読み込めませんでした</h2><p>バックアップの内容ではないようです。</p><div class="acts"><button class="ok" data-act="close">OK</button></div>`);return}
+  open(`<h2>復元しますか？</h2><p>行きたい店 ${j.shops.length}件・行った記録 ${j.visits.length}件を読み込みます。同じ店は上書きされ、それ以外の今の記録は残ります。</p><div class="acts"><button data-act="close">やめる</button><button class="ok" id="rsGo">復元する</button></div>`);
+  $("#rsGo").onclick=()=>{const m=(a,b)=>{const o=new Map(a.map(x=>[x.id,x]));b.forEach(x=>x&&x.id&&o.set(x.id,x));return[...o.values()]};
+    shops=m(shops,j.shops);visits=m(visits,j.visits);local.save();render();close();$("#bkPaste").hidden=true;$("#bkLast").textContent="復元しました。"};
+}
+$("#bkSave").onclick=async()=>{
+  const name=`食べたい店ノート_${today()}.json`,blob=new Blob([dump()],{type:"application/json"});
+  try{const file=new File([blob],name,{type:"application/json"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+};
+$("#bkCopy").onclick=async()=>{try{await navigator.clipboard.writeText(dump());$("#bkLast").textContent="コピーしました。メモアプリなどに貼り付けて残してください。"}catch(e){$("#bkPaste").hidden=false;$("#bkText").value=dump();$("#bkText").select();$("#bkLast").textContent="自動でコピーできなかったので、下の文字を全部選んでコピーしてください。"}};
+$("#bkFile").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(restore);e.target.value=""};
+$("#bkPasteBtn").onclick=()=>{$("#bkPaste").hidden=false;$("#bkText").value="";$("#bkText").focus()};
+$("#bkPasteGo").onclick=()=>restore($("#bkText").value);
+
+/* ---------- 表示 ---------- */
+const lastVisit=sid=>visits.filter(v=>v.shopId===sid).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
+function matches(o){const q=$("#q").value.trim().toLowerCase();if(!q)return true;
+  return [o.name,o.addr,o.memo,o.comment,o.ate,o.genre,o.who,(o.feat||[]).join(" ")].join(" ").toLowerCase().includes(q)}
+function chips(){
+  let c;
+  if(tab==="want"){const gs=[...new Set(shops.map(s=>s.genre).filter(Boolean))];c=[["all","すべて"],["new","まだ行ってない"],["kids","子連れOK"],...gs.map(g=>["g:"+g,g])]}
+  else c=[["all","すべて"],["yes","また行きたい"],["maybe","機会があれば"],["no","もういいかな"]];
+  if(!c.some(x=>x[0]===filt))filt="all";
+  $("#chips").innerHTML=c.map(([k,l])=>`<button class="chip" data-f="${esc(k)}" aria-pressed="${k===filt}">${esc(l)}</button>`).join("");
+}
+function shopCard(s){
+  const lv=lastVisit(s.id);const v=lv&&VERD[lv.verdict];
+  return `<article class="card">
+  ${v?`<div class="stamp ${v[2]}">${v[1]}</div>`:""}
+  <h3>${esc(s.name)}</h3>
+  <div class="meta">${s.genre?`<span class="tag g">${esc(s.genre)}</span>`:""}${s.budget?`<span class="tag">${esc(s.budget)}</span>`:""}<span class="hearts" title="行きたい度">${"♥".repeat(s.want||0)}</span>${(s.feat||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join("")}</div>
+  ${s.addr?`<div class="addr">📍 <a href="${mapUrl(s.name,s.addr)}" target="_blank" rel="noopener">${esc(s.addr)}</a></div>`:""}
+  ${s.hours?`<div class="kv"><span>営業</span>${esc(s.hours)}</div>`:""}
+  ${s.memo?`<p class="memo">${esc(s.memo)}</p>`:""}
+  ${s.src?`<div class="kv"><span>きっかけ</span>${/^https:\/\//.test(s.src)?`<a href="${esc(s.src)}" target="_blank" rel="noopener">リンクを開く</a>`:esc(s.src)}</div>`:""}
+  ${lv?`<div class="kv"><span>前回</span>${fmtD(lv.date)}（記録 ${visits.filter(x=>x.shopId===s.id).length}回）</div>`:""}
+  <div class="row"><button class="go" data-act="visit" data-id="${esc(s.id)}">行った！感想を書く</button><a href="${mapUrl(s.name,s.addr)}" target="_blank" rel="noopener">地図</a><button data-act="editShop" data-id="${esc(s.id)}">編集</button><button data-act="delShop" data-id="${esc(s.id)}">削除</button></div>
+</article>`}
+function visitCard(v){
+  const d=VERD[v.verdict];
+  return `<article class="card">
+  ${d?`<div class="stamp ${d[2]}">${d[1]}</div>`:""}
+  <h3>${esc(v.name)}</h3>
+  <div class="meta">${v.date?`<span class="tag">${fmtD(v.date)}</span>`:""}${v.genre?`<span class="tag g">${esc(v.genre)}</span>`:""}<span class="stars" title="満足度">${"★".repeat(v.stars||0)}${"☆".repeat(5-(v.stars||0))}</span></div>
+  ${v.addr?`<div class="addr">📍 <a href="${mapUrl(v.name,v.addr)}" target="_blank" rel="noopener">${esc(v.addr)}</a></div>`:""}
+  ${v.who?`<div class="kv"><span>誰と</span>${esc(v.who)}</div>`:""}
+  ${v.ate?`<div class="kv"><span>食べた</span>${esc(v.ate)}</div>`:""}
+  ${v.comment?`<p class="memo">${esc(v.comment)}</p>`:""}
+  <div class="row"><button data-act="again" data-id="${esc(v.id)}">また行った</button><button data-act="editVisit" data-id="${esc(v.id)}">編集</button><button data-act="delVisit" data-id="${esc(v.id)}">削除</button></div>
+</article>`}
+function render(){
+  $("#nWant").textContent=shops.length;$("#nDone").textContent=visits.length;
+  $("#tWant").setAttribute("aria-selected",tab==="want");$("#tDone").setAttribute("aria-selected",tab==="done");
+  chips();
+  let html;
+  if(tab==="want"){
+    let a=shops.filter(matches);
+    if(filt==="new")a=a.filter(s=>!lastVisit(s.id));
+    else if(filt==="kids")a=a.filter(s=>(s.feat||[]).includes("子連れOK"));
+    else if(filt.startsWith("g:"))a=a.filter(s=>s.genre===filt.slice(2));
+    a.sort((x,y)=>(y.want||0)-(x.want||0)||(y.created||0)-(x.created||0));
+    html=a.map(shopCard).join("")||(shops.length?`<div class="empty"><strong>見つかりませんでした</strong>検索語や絞り込みを変えてみてください</div>`:`<div class="empty"><strong>まだ1件もありません</strong>「＋ 追加」から、気になっているお店を登録しましょう</div>`);
+  }else{
+    let a=visits.filter(matches);if(filt!=="all")a=a.filter(v=>v.verdict===filt);
+    a.sort((x,y)=>(y.date||"").localeCompare(x.date||""));
+    html=a.map(visitCard).join("")||(visits.length?`<div class="empty"><strong>見つかりませんでした</strong>検索語や絞り込みを変えてみてください</div>`:`<div class="empty"><strong>まだ記録がありません</strong>行ったお店の感想を「＋ 追加」から残せます。行きたい店リストの「行った！」からも書けます</div>`);
+  }
+  $("#list").innerHTML=html;
+  $("#stat").textContent=`行きたい店 ${shops.length}件 ・ また行きたい ${new Set(visits.filter(v=>v.verdict==="yes").map(v=>v.shopId||v.name)).size}件`;
+}
+
+/* ---------- フォーム ---------- */
+const opt=(arr,cur)=>arr.map(x=>`<option${x===cur?" selected":""}>${esc(x)}</option>`).join("");
+function open(html){$("#sheet").innerHTML=html;$("#ov").classList.add("on");setTimeout(()=>{const f=$("#sheet input,#sheet button");f&&f.focus()},30)}
+function close(){$("#ov").classList.remove("on")}
+function shopForm(s={}){
+  open(`<h2>${s.id?"お店を編集":"行きたい店を追加"}</h2><form id="fm">
+  <label class="f"><span>店名 *</span><input name="name" required value="${esc(s.name)}"></label>
+  <div class="two"><label class="f"><span>ジャンル</span><select name="genre"><option value=""></option>${opt(GENRES,s.genre)}</select></label>
+  <label class="f"><span>予算（1人）</span><select name="budget">${opt(BUDGET,s.budget||"")}</select></label></div>
+  <label class="f"><span>住所・場所</span><input name="addr" value="${esc(s.addr)}" placeholder="例：岐阜市 柳ケ瀬あたり"></label>
+  <div class="finder"><a id="fMap" target="_blank" rel="noopener">📍 Googleマップで探す</a><a id="fWeb" target="_blank" rel="noopener">🔍 Googleで検索</a></div>
+  <p class="hint" id="fHint">店名と大まかな場所を入れてから押すと、その店を検索できます。正しい住所や営業時間が分かったら、この欄に貼り付けてください。</p>
+  <label class="f"><span>どんな店？</span><textarea name="memo" placeholder="名物、雰囲気、食べてみたいメニューなど">${esc(s.memo)}</textarea></label>
+  <div class="f"><span>行きたい度</span><div class="opts">${[1,2,3].map(n=>`<label><input type="radio" name="want" value="${n}"${(s.want||2)===n?" checked":""}>${"♥".repeat(n)}</label>`).join("")}</div></div>
+  <div class="f"><span>特徴</span><div class="opts">${FEAT.map(f=>`<label><input type="checkbox" name="feat" value="${esc(f)}"${(s.feat||[]).includes(f)?" checked":""}>${esc(f)}</label>`).join("")}</div></div>
+  <label class="f"><span>営業時間・定休日</span><input name="hours" value="${esc(s.hours)}" placeholder="例：11-15時、水曜休み"></label>
+  <label class="f"><span>知ったきっかけ・URL</span><input name="src" value="${esc(s.src)}" placeholder="例：同僚のおすすめ／インスタ"></label>
+  <div class="acts"><button type="button" data-act="close">やめる</button><button class="ok">保存</button></div></form>`);
+  const fm=$("#fm"),upd=()=>{const n=fm.elements.name.value.trim(),a=fm.elements.addr.value.trim(),q=[n,a].filter(Boolean).join(" ");
+    $("#fMap").href=mapUrl(n,a);$("#fWeb").href="https://www.google.com/search?q="+encodeURIComponent(q);
+    document.querySelector(".finder").classList.toggle("off",!n)};
+  fm.addEventListener("input",upd);upd();
+  $("#fm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
+    put("shop",{id:s.id||nid(),created:s.created||Date.now(),name:f.get("name").trim(),genre:f.get("genre"),budget:f.get("budget"),addr:f.get("addr").trim(),memo:f.get("memo").trim(),want:+f.get("want")||2,feat:f.getAll("feat"),hours:f.get("hours").trim(),src:f.get("src").trim()});close()};
+}
+function visitForm(v={}){
+  open(`<h2>${v.id?"記録を編集":"行った店の感想"}</h2><form id="fm">
+  <label class="f"><span>店名 *</span><input name="name" required value="${esc(v.name)}"></label>
+  ${v.shopId?`<p class="hint">「行きたい店」リストのお店とつながっています</p>`:""}
+  <div class="two"><label class="f"><span>行った日</span><input type="date" name="date" value="${esc(v.date||today())}"></label>
+  <label class="f"><span>ジャンル</span><select name="genre"><option value=""></option>${opt(GENRES,v.genre)}</select></label></div>
+  <label class="f"><span>住所・場所</span><input name="addr" value="${esc(v.addr)}"></label>
+  <div class="f"><span>また行きたい？ *</span><div class="opts">${Object.entries(VERD).map(([k,l])=>`<label><input type="radio" name="verdict" value="${k}" required${v.verdict===k?" checked":""}>${l[0]}</label>`).join("")}</div></div>
+  <div class="f"><span>満足度</span><div class="opts">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="stars" value="${n}"${(v.stars||0)===n?" checked":""}>${"★".repeat(n)}</label>`).join("")}</div></div>
+  <div class="two"><label class="f"><span>誰と</span><input name="who" value="${esc(v.who)}" placeholder="例：家族5人"></label>
+  <label class="f"><span>食べたもの</span><input name="ate" value="${esc(v.ate)}"></label></div>
+  <label class="f"><span>コメント</span><textarea name="comment" placeholder="味、量、待ち時間、子どもの反応など">${esc(v.comment)}</textarea></label>
+  <div class="acts"><button type="button" data-act="close">やめる</button><button class="ok">保存</button></div></form>`);
+  $("#fm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
+    put("visit",{id:v.id||nid(),shopId:v.shopId||"",name:f.get("name").trim(),date:f.get("date"),genre:f.get("genre"),addr:f.get("addr").trim(),verdict:f.get("verdict"),stars:+f.get("stars")||0,who:f.get("who").trim(),ate:f.get("ate").trim(),comment:f.get("comment").trim()});
+    close();tab="done";filt="all";render()};
+}
+function confirmDel(kind,id,name){
+  open(`<h2>削除しますか？</h2><p>「${esc(name)}」を削除します。元に戻せません。</p><div class="acts"><button data-act="close">やめる</button><button class="ok" id="yesDel">削除する</button></div>`);
+  $("#yesDel").onclick=()=>{del(kind,id);close()};
+}
+function pick(){
+  const pool=[...shops.filter(s=>!lastVisit(s.id)).map(s=>({n:s.name,a:s.addr,why:"まだ行ってない行きたい店",m:s.memo})),
+    ...[...new Map(visits.filter(v=>v.verdict==="yes").map(v=>[v.shopId||v.name,v])).values()].map(v=>({n:v.name,a:v.addr,why:"また行きたい店",m:v.comment}))];
+  if(!pool.length){open(`<h2>おまかせ</h2><p>まだ候補がありません。行きたい店を登録するか、「また行きたい」の記録を増やすと提案できます。</p><div class="acts"><button class="ok" data-act="close">OK</button></div>`);return}
+  const p=pool[Math.floor(Math.random()*pool.length)];
+  open(`<h2>今日はここはどう？</h2><p class="hint">${esc(p.why)}から選びました</p><h3 class="mar" style="font-size:28px;margin:6px 0">${esc(p.n)}</h3>${p.a?`<p class="addr">📍 ${esc(p.a)}</p>`:""}${p.m?`<p class="memo">${esc(p.m)}</p>`:""}
+  <div class="acts"><button data-act="pick">別の店</button><a class="ok" style="border-radius:12px;padding:10px 20px;background:var(--red);color:#fff;text-decoration:none;font-weight:700" href="${mapUrl(p.n,p.a)}" target="_blank" rel="noopener">地図を開く</a><button data-act="close">閉じる</button></div>`);
+}
+
+/* ---------- 操作 ---------- */
+$("#tWant").onclick=()=>{tab="want";filt="all";render()};
+$("#tDone").onclick=()=>{tab="done";filt="all";render()};
+$("#q").oninput=render;
+$("#addBtn").onclick=()=>tab==="want"?shopForm():visitForm();
+$("#pickBtn").onclick=pick;
+$("#chips").onclick=e=>{const b=e.target.closest("[data-f]");if(b){filt=b.dataset.f;render()}};
+$("#ov").onclick=e=>{if(e.target.id==="ov")close()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;const id=b.dataset.id,a=b.dataset.act;
+  const s=shops.find(x=>x.id===id),v=visits.find(x=>x.id===id);
+  if(a==="close")close();
+  else if(a==="pick")pick();
+  else if(a==="visit"&&s)visitForm({shopId:s.id,name:s.name,addr:s.addr,genre:s.genre});
+  else if(a==="editShop"&&s)shopForm(s);
+  else if(a==="delShop"&&s)confirmDel("shop",id,s.name);
+  else if(a==="editVisit"&&v)visitForm(v);
+  else if(a==="delVisit"&&v)confirmDel("visit",id,v.name);
+  else if(a==="again"&&v)visitForm({shopId:v.shopId,name:v.name,addr:v.addr,genre:v.genre});
+});
+render();connect();
+}
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
